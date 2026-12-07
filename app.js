@@ -1,22 +1,43 @@
 const KEY = 'supportHero.v1';
-const COLORS = ['#0b5ed7','#6f42c1','#d63384','#fd7e14','#198754','#20c997','#0dcaf0','#dc3545','#ffc107','#6610f2'];
+const COLORS = ['#0078d4','#8764b8','#038387','#c239b3','#ca5010','#498205','#005b70','#a4262c','#986f0b','#4f6bed'];
 
-// Udfyld teamets udviklere her, eller tilføj dem direkte i appen
+// Udviklere tilføjes manuelt i appen
 const DEFAULT_DEVS = [];
 
-let state = load();
+let state = { devs: DEFAULT_DEVS.map(d => ({ ...d })), history: [] };
 let pending = null;
 let angle = 0;
 let spinning = false;
+let remote = false; // true når Netlify-API'et svarer (delt lager)
+const API = '/api/state';
 
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.devs && s.history) return s;
-  } catch (e) {}
-  return { devs: DEFAULT_DEVS.map(n => ({ name: n, active: true })), history: [] };
+function normalize(s) {
+  if (!s || !Array.isArray(s.devs) || !Array.isArray(s.history)) return null;
+  return { devs: s.devs, history: s.history };
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function loadLocal() {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return null; }
+}
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  if (remote) {
+    fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(state) })
+      .then(r => { if (!r.ok) throw 0; })
+      .catch(() => alert('Kunne ikke gemme på serveren. Prøv igen.'));
+  }
+}
+
+// På Netlify gemmes data i en Netlify Blob via /api/state (delt på tværs af browsere og maskiner)
+async function initRemote() {
+  try {
+    const r = await fetch(API, { cache: 'no-store' });
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) return;
+    const doc = normalize(await r.json());
+    remote = true;
+    if (doc) { state = doc; localStorage.setItem(KEY, JSON.stringify(state)); }
+    else { state = loadLocal() || state; save(); }
+  } catch (e) {}
+}
 
 const $ = id => document.getElementById(id);
 const lastHero = () => state.history.length ? state.history[state.history.length - 1].hero : null;
@@ -68,8 +89,9 @@ function drawWheel() {
     g.fillStyle = '#fff'; g.font = 'bold 15px Segoe UI'; g.textAlign = 'right';
     g.fillText(d.name.slice(0, 18), R - 24, 5); g.restore();
   });
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(R, R, 18, 0, 7); g.fill();
-  g.fillStyle = '#222'; g.beginPath();
+  g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(R, R, 18, 0, 7); g.fill();
+  g.strokeStyle = '#1b1b1b'; g.lineWidth = 2;
+  g.fillStyle = '#f0f0f0'; g.beginPath();
   g.moveTo(R - 12, 0); g.lineTo(R + 12, 0); g.lineTo(R, 28); g.fill();
 }
 
@@ -89,7 +111,7 @@ function spin() {
   $('result').textContent = '🎲 …'; $('result').className = 'result';
   const win = pickWinner(list), seg = 2 * Math.PI / list.length;
   const target = -Math.PI / 2 - (win + .5) * seg;
-  const start = angle, turns = 5 + Math.random() * 2;
+  const start = angle, turns = 5 + Math.floor(Math.random() * 3);
   let delta = (target - start) % (2 * Math.PI); if (delta > 0) delta -= 2 * Math.PI;
   const total = delta - turns * 2 * Math.PI, dur = 4500, t0 = performance.now();
   (function frame(t) {
@@ -131,4 +153,14 @@ $('importFile').onchange = e => {
   }).catch(() => alert('Ugyldig fil'));
 };
 
+function showStorage() {
+  $('storageInfo').textContent = remote
+    ? 'Data gemmes på serveren (Netlify) og deles på tværs af browsere og maskiner. Eksport/import kan bruges til backup.'
+    : 'Data gemmes kun i denne browser (ingen server fundet). Brug eksport/import til at flytte data.';
+}
+
+loadLocalInto();
 render();
+initRemote().then(() => { showStorage(); render(); });
+
+function loadLocalInto() { state = loadLocal() || state; }

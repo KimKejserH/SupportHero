@@ -7,13 +7,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1>🦸 Support Hero</h1><p>EF \ Team Integration</p></header>
+<header><h1>Support Hero</h1><p>EF \ Team Integration</p></header>
 <main>
   <section class="card">
     <h2>Næste sprint</h2>
     <div class="row">
       <label>Sprintnavn <input id="sprintName" placeholder="fx Sprint 42"></label>
-      <button id="spinBtn" class="primary">🎡 Snurr hjulet!</button>
+      <button id="spinBtn" class="primary">🎡 Spin the Wheel</button>
     </div>
     <canvas id="wheel" width="420" height="420"></canvas>
     <div id="result" class="result"></div>
@@ -41,7 +41,7 @@
       <button id="importBtn">⬆ Importér data</button>
       <input type="file" id="importFile" accept=".json" hidden>
     </div>
-    <p class="hint">Data gemmes i din browser. Brug eksport/import til at dele med teamet eller tage backup.</p>
+    <p class="hint" id="storageInfo"></p>
   </section>
 </main>
 <script src="app.js"></script>
